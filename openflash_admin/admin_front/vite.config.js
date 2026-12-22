@@ -10,6 +10,7 @@ export default defineConfig({
   server: {
     port: 5174,
     strictPort: true,
+    allowedHosts: ['openflash.local', 'zzypc'],
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:8081',

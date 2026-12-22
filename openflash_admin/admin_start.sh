@@ -124,7 +124,7 @@ echo "Starting OpenFlash admin frontend on port 5174..."
     -u OPENFLASH_PLATFORM_AI_ENCRYPTOR_SALT \
     -u AI_ENCRYPTOR_PASSWORD \
     -u AI_ENCRYPTOR_SALT \
-    npm run dev
+    npm run dev -- --host
 ) &
 frontend_pid=$!
 set +m

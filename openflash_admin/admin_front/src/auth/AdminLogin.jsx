@@ -29,7 +29,7 @@ export default function AdminLogin({ onAuthenticated }) {
         setErrorKey('errors.invalidCredentials')
       } else if (error instanceof RequestError && error.code === 42902) {
         setErrorKey('errors.loginRateLimited')
-      } else if (error instanceof RequestError && error.status === 403) {
+      } else if (error instanceof RequestError && error.status === 403 && error.code === 40301) {
         setErrorKey('errors.forbidden')
       } else {
         setErrorKey('errors.generic')

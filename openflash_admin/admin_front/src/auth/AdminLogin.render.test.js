@@ -72,3 +72,59 @@ test('all formal labeled inputs use the approved safe wrapper', () => {
   assert.doesNotMatch(loginSource, /\bListInput\b/)
   assert.doesNotMatch(usersSource, /\bListInput\b/)
 })
+
+async function submitWithResponse(status, body) {
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () => ({
+    ok: status >= 200 && status < 300,
+    status,
+    text: async () => body,
+  })
+
+  try {
+    await act(async () => {
+      root.render(createElement(
+        KonstaApp,
+        { dark: false, theme: 'ios' },
+        createElement(I18nextProvider, { i18n }, createElement(AdminLogin, {
+          onAuthenticated() {},
+        })),
+      ))
+    })
+
+    const inputs = container.querySelectorAll('input')
+    const valueSetter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set
+    await act(async () => {
+      valueSetter.call(inputs[0], 'root')
+      inputs[0].dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+      valueSetter.call(inputs[1], 'password12345')
+      inputs[1].dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    })
+
+    await act(async () => {
+      container.querySelector('form').dispatchEvent(
+        new dom.window.Event('submit', { bubbles: true, cancelable: true }),
+      )
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+
+    return container.querySelector('[role="alert"]')?.textContent ?? ''
+  } finally {
+    globalThis.fetch = originalFetch
+    await act(async () => root.unmount())
+    container.remove()
+  }
+}
+
+test('non-business 403 such as CORS rejection shows generic error instead of missing permission', async () => {
+  const message = await submitWithResponse(403, 'Invalid CORS request')
+  assert.equal(message, en.errors.generic)
+})
+
+test('business 40301 shows missing administrator permission message', async () => {
+  const message = await submitWithResponse(403, JSON.stringify({ code: 40301, data: null }))
+  assert.equal(message, en.errors.forbidden)
+})

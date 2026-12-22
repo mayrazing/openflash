@@ -112,8 +112,27 @@ wait_for_http_service() {
 }
 
 resolve_mdns_ipv4() {
-  ip -4 route get 224.0.0.251 2>/dev/null \
-    | awk 'NR == 1 { for (field = 1; field <= NF; field++) if ($field == "src") { print $(field + 1); exit } }'
+  local excluded_ifaces='^(lo|tun|tap|docker|br-|virbr|veth)'
+  local iface candidate
+
+  while read -r iface; do
+    [[ -z "${iface}" ]] && continue
+    candidate="$(
+      ip -4 -o addr show dev "${iface}" scope global 2>/dev/null \
+        | awk '{ split($4, parts, "/"); if (parts[1] !~ /^(198\.18\.|198\.19\.)/) { print parts[1]; exit } }'
+    )"
+    if [[ -n "${candidate}" ]]; then
+      echo "${candidate}"
+      return
+    fi
+  done < <(
+    ip -4 route show default 2>/dev/null \
+      | awk -v excluded="${excluded_ifaces}" '{ dev = ""; for (i = 1; i <= NF; i++) if ($i == "dev") { dev = $(i + 1); break } if (dev != "" && dev !~ excluded) print dev }' \
+      | awk '!seen[$0]++'
+  )
+
+  ip -4 -o addr show scope global 2>/dev/null \
+    | awk -v excluded="${excluded_ifaces}" '{ split($4, parts, "/"); if ($2 !~ excluded && parts[1] !~ /^(198\.18\.|198\.19\.)/) { print parts[1]; exit } }'
 }
 
 publish_openflash_mdns() {
